@@ -30,7 +30,7 @@ func TestLoginHandlerSuccess(t *testing.T) {
 			PasswordHash: hash,
 		},
 	}
-	svc := authn.NewLoginService(repo, sessions.NewIssuer(config.JWT{
+	svc := authn.NewLoginService(repo, &mockAccessLoader{}, sessions.NewIssuer(config.JWT{
 		Secret:    "test-secret",
 		Issuer:    "open-insurance-test",
 		AccessTTL: time.Hour,
@@ -76,7 +76,7 @@ func TestLoginHandlerInvalidCredentials(t *testing.T) {
 			PasswordHash: hash,
 		},
 	}
-	svc := authn.NewLoginService(repo, sessions.NewIssuer(config.JWT{
+	svc := authn.NewLoginService(repo, &mockAccessLoader{}, sessions.NewIssuer(config.JWT{
 		Secret:    "test-secret",
 		Issuer:    "open-insurance-test",
 		AccessTTL: time.Hour,
@@ -95,7 +95,7 @@ func TestLoginHandlerInvalidCredentials(t *testing.T) {
 }
 
 func TestLoginHandlerInvalidJSON(t *testing.T) {
-	handler := authn.NewLoginHandler(authn.NewLoginService(&mockUserRepo{}, sessions.NewIssuer(config.JWT{
+	handler := authn.NewLoginHandler(authn.NewLoginService(&mockUserRepo{}, &mockAccessLoader{}, sessions.NewIssuer(config.JWT{
 		Secret:    "test-secret",
 		Issuer:    "open-insurance-test",
 		AccessTTL: time.Hour,
@@ -112,7 +112,7 @@ func TestLoginHandlerInvalidJSON(t *testing.T) {
 }
 
 func TestLoginHandlerMethodNotAllowed(t *testing.T) {
-	handler := authn.NewLoginHandler(authn.NewLoginService(&mockUserRepo{}, sessions.NewIssuer(config.JWT{
+	handler := authn.NewLoginHandler(authn.NewLoginService(&mockUserRepo{}, &mockAccessLoader{}, sessions.NewIssuer(config.JWT{
 		Secret:    "test-secret",
 		Issuer:    "open-insurance-test",
 		AccessTTL: time.Hour,
@@ -130,7 +130,7 @@ func TestLoginHandlerMethodNotAllowed(t *testing.T) {
 
 func TestLoginHandlerInternalError(t *testing.T) {
 	repo := &mockUserRepo{err: errors.New("db down")}
-	svc := authn.NewLoginService(repo, sessions.NewIssuer(config.JWT{
+	svc := authn.NewLoginService(repo, &mockAccessLoader{}, sessions.NewIssuer(config.JWT{
 		Secret:    "test-secret",
 		Issuer:    "open-insurance-test",
 		AccessTTL: time.Hour,

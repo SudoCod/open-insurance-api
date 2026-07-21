@@ -17,8 +17,30 @@ var (
 
 // Claims holds JWT identity claims issued at login.
 type Claims struct {
-	Email string `json:"email"`
+	Email       string   `json:"email"`
+	Roles       []string `json:"roles,omitempty"`
+	Permissions []string `json:"permissions,omitempty"`
 	jwt.RegisteredClaims
+}
+
+// HasRole reports whether the claim includes the given role.
+func (c *Claims) HasRole(role string) bool {
+	for _, r := range c.Roles {
+		if r == role {
+			return true
+		}
+	}
+	return false
+}
+
+// HasPermission reports whether the claim includes the given permission.
+func (c *Claims) HasPermission(permission string) bool {
+	for _, p := range c.Permissions {
+		if p == permission {
+			return true
+		}
+	}
+	return false
 }
 
 // Issuer signs and validates access tokens.
@@ -38,12 +60,14 @@ func NewIssuer(cfg config.JWT) *Issuer {
 }
 
 // IssueAccessToken creates a signed JWT for the given user.
-func (i *Issuer) IssueAccessToken(userID uuid.UUID, email string) (string, time.Time, error) {
+func (i *Issuer) IssueAccessToken(userID uuid.UUID, email string, roles, permissions []string) (string, time.Time, error) {
 	now := time.Now().UTC()
 	expiresAt := now.Add(i.ttl)
 
 	claims := Claims{
-		Email: email,
+		Email:       email,
+		Roles:       roles,
+		Permissions: permissions,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   userID.String(),
 			Issuer:    i.issuer,

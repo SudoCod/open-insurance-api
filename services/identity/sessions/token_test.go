@@ -17,7 +17,7 @@ func TestIssueAndParseAccessToken(t *testing.T) {
 	})
 
 	userID := uuid.MustParse("550e8400-e29b-41d4-a716-446655440000")
-	token, expiresAt, err := issuer.IssueAccessToken(userID, "user@example.com")
+	token, expiresAt, err := issuer.IssueAccessToken(userID, "user@example.com", []string{"super_admin"}, []string{"*"})
 	if err != nil {
 		t.Fatalf("IssueAccessToken() error = %v", err)
 	}
@@ -56,7 +56,7 @@ func TestParseAccessTokenRejectsInvalidSignature(t *testing.T) {
 	})
 
 	userID := uuid.New()
-	token, _, err := issuer.IssueAccessToken(userID, "user@example.com")
+	token, _, err := issuer.IssueAccessToken(userID, "user@example.com", nil, nil)
 	if err != nil {
 		t.Fatalf("IssueAccessToken() error = %v", err)
 	}
@@ -74,7 +74,7 @@ func TestParseAccessTokenRejectsExpiredToken(t *testing.T) {
 	})
 
 	userID := uuid.New()
-	token, _, err := issuer.IssueAccessToken(userID, "user@example.com")
+	token, _, err := issuer.IssueAccessToken(userID, "user@example.com", nil, nil)
 	if err != nil {
 		t.Fatalf("IssueAccessToken() error = %v", err)
 	}

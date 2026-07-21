@@ -1,2 +1,2 @@
-// Package authz provides authorization (AuthZ) capabilities for the identity service.
+// Package authz provides RBAC/ABAC authorization and HTTP middleware.
 package authz

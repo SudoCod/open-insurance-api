@@ -2,15 +2,18 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/joho/godotenv"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/sudocod/open-insurance-api/pkg/config"
 	"github.com/sudocod/open-insurance-api/services/identity/authn"
 	"github.com/sudocod/open-insurance-api/services/identity/migrate"
+	"github.com/sudocod/open-insurance-api/services/identity/permissions"
 )
 
 func main() {
@@ -18,6 +21,7 @@ func main() {
 
 	email := flag.String("email", "user@example.com", "user email")
 	password := flag.String("password", "secret123", "user password")
+	role := flag.String("role", permissions.RoleSuperAdmin, "role to assign")
 	flag.Parse()
 
 	pgCfg := config.LoadPostgres()
@@ -39,12 +43,31 @@ func main() {
 		os.Exit(1)
 	}
 
-	repo := authn.NewPostgresRepository(pool)
-	user, err := repo.CreateUser(context.Background(), *email, hash)
+	authRepo := authn.NewPostgresRepository(pool)
+	permRepo := permissions.NewRepository(pool)
+
+	user, err := authRepo.CreateUser(context.Background(), *email, hash)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "create user: %v\n", err)
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			user, err = authRepo.FindByEmail(context.Background(), *email)
+			if err != nil || user == nil {
+				fmt.Fprintf(os.Stderr, "lookup existing user: %v\n", err)
+				os.Exit(1)
+			}
+			fmt.Printf("user %s already exists, ensuring role %q\n", user.Email, *role)
+		} else {
+			fmt.Fprintf(os.Stderr, "create user: %v\n", err)
+			os.Exit(1)
+		}
+	} else {
+		fmt.Printf("created user %s (%s)\n", user.Email, user.ID)
+	}
+
+	if err := permRepo.AssignRoleByName(context.Background(), user.ID, *role); err != nil {
+		fmt.Fprintf(os.Stderr, "assign role: %v\n", err)
 		os.Exit(1)
 	}
 
-	fmt.Printf("created user %s (%s)\n", user.Email, user.ID)
+	fmt.Printf("assigned role %q to %s\n", *role, user.Email)
 }

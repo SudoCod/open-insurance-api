@@ -45,7 +45,7 @@ func TestLoginSuccess(t *testing.T) {
 		Issuer:    "open-insurance-test",
 		AccessTTL: time.Hour,
 	})
-	svc := authn.NewLoginService(repo, tokens)
+	svc := authn.NewLoginService(repo, &mockAccessLoader{}, tokens)
 
 	result, err := svc.Login(context.Background(), "user@example.com", "secret123")
 	if err != nil {
@@ -75,7 +75,7 @@ func TestLoginInvalidPassword(t *testing.T) {
 			PasswordHash: hash,
 		},
 	}
-	svc := authn.NewLoginService(repo, sessions.NewIssuer(config.JWT{
+	svc := authn.NewLoginService(repo, &mockAccessLoader{}, sessions.NewIssuer(config.JWT{
 		Secret:    "test-secret",
 		Issuer:    "open-insurance-test",
 		AccessTTL: time.Hour,
@@ -88,7 +88,7 @@ func TestLoginInvalidPassword(t *testing.T) {
 }
 
 func TestLoginUnknownUser(t *testing.T) {
-	svc := authn.NewLoginService(&mockUserRepo{}, sessions.NewIssuer(config.JWT{
+	svc := authn.NewLoginService(&mockUserRepo{}, &mockAccessLoader{}, sessions.NewIssuer(config.JWT{
 		Secret:    "test-secret",
 		Issuer:    "open-insurance-test",
 		AccessTTL: time.Hour,
@@ -101,7 +101,7 @@ func TestLoginUnknownUser(t *testing.T) {
 }
 
 func TestLoginInvalidRequest(t *testing.T) {
-	svc := authn.NewLoginService(&mockUserRepo{}, sessions.NewIssuer(config.JWT{
+	svc := authn.NewLoginService(&mockUserRepo{}, &mockAccessLoader{}, sessions.NewIssuer(config.JWT{
 		Secret:    "test-secret",
 		Issuer:    "open-insurance-test",
 		AccessTTL: time.Hour,
@@ -115,7 +115,7 @@ func TestLoginInvalidRequest(t *testing.T) {
 
 func TestLoginRepositoryError(t *testing.T) {
 	repo := &mockUserRepo{err: errors.New("db down")}
-	svc := authn.NewLoginService(repo, sessions.NewIssuer(config.JWT{
+	svc := authn.NewLoginService(repo, &mockAccessLoader{}, sessions.NewIssuer(config.JWT{
 		Secret:    "test-secret",
 		Issuer:    "open-insurance-test",
 		AccessTTL: time.Hour,

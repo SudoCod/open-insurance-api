@@ -11,10 +11,15 @@ import (
 //go:embed 001_users.sql
 var usersSQL string
 
+//go:embed 002_rbac.sql
+var rbacSQL string
+
 // Up applies identity service database migrations.
 func Up(ctx context.Context, pool *pgxpool.Pool) error {
-	if _, err := pool.Exec(ctx, usersSQL); err != nil {
-		return fmt.Errorf("apply migrations: %w", err)
+	for _, stmt := range []string{usersSQL, rbacSQL} {
+		if _, err := pool.Exec(ctx, stmt); err != nil {
+			return fmt.Errorf("apply migrations: %w", err)
+		}
 	}
 	return nil
 }

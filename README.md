@@ -134,13 +134,15 @@ Useful endpoints after deploy:
 
 ### Authentication
 
-Email/password login is handled by the **identity** service. Passwords are stored as **Argon2id** hashes.
+Email/password login is handled by the **identity** service. Passwords are stored as **Argon2id** hashes. Authorization uses **RBAC** (roles → permissions) with an **ABAC** policy layer for attribute-based deny rules.
 
-Seed a dev user (stack must be running):
+The default seeded user (`make seed-user`) is assigned the **`super_admin`** role with full access (`*` permission).
+
+Seed a dev super admin (stack must be running):
 
 ```bash
 make seed-user
-# default: user@example.com / secret123
+# default: user@example.com / secret123 / super_admin
 ```
 
 Log in via the gateway:
@@ -162,6 +164,17 @@ Example response:
 ```
 
 Configure signing with `JWT_SECRET`, `JWT_ISSUER`, and `JWT_ACCESS_TTL` in `.env` (see Configuration).
+
+Protected user management endpoints (require Bearer token):
+
+| Method | Path | Permission |
+|--------|------|------------|
+| `GET` | `/identity/auth/me` | authenticated |
+| `GET` | `/identity/users` | `users:read` |
+| `POST` | `/identity/users` | `users:create` |
+| `GET` | `/identity/users/{id}` | `users:read` |
+| `PATCH` | `/identity/users/{id}` | `users:update` |
+| `DELETE` | `/identity/users/{id}` | `users:delete` |
 
 ### API documentation
 
