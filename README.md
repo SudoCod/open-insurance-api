@@ -88,7 +88,14 @@ make docker-deploy
 ./scripts/docker-deploy.sh
 ```
 
-If `localhost` port mappings hang or refuse connections (known issue with Docker 29.x userland-proxy on some hosts), use host networking instead:
+If `localhost` port mappings hang or refuse connections (Docker 29.x userland-proxy issue on some hosts), deploy auto-detects this and switches to host networking. For a **permanent** fix so normal bridge mode works:
+
+```bash
+make fix-docker-proxy   # adds "userland-proxy": false to /etc/docker/daemon.json (requires sudo)
+make docker-deploy
+```
+
+To force host networking without changing Docker:
 
 ```bash
 make docker-deploy-host
@@ -127,7 +134,7 @@ make docker-deploy-host            # deploy with host networking override
 
 Copy `.env.example` to `.env`. Services read standard env vars such as `POSTGRES_*`, `REDIS_ADDR`, `KAFKA_BROKERS`, and `TEMPORAL_HOST_PORT` (see `pkg/config`).
 
-Set `DOCKER_HOST_NETWORK=1` when Docker port publishing is broken on your host. This applies `docker-compose.host.yml`, which binds services directly to localhost ports instead of using `docker-proxy`.
+`DOCKER_HOST_NETWORK` is optional (`unset` = auto-detect, `0` = bridge, `1` = host). When Docker port publishing is broken, deploy falls back to `docker-compose.host.yml` automatically. Run `make fix-docker-proxy` once (sudo) to fix Docker daemon settings permanently.
 
 ## Contributing
 

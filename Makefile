@@ -1,4 +1,4 @@
-.PHONY: help tidy build run-identity run-application run-storage docker-build docker-up docker-down docker-deploy
+.PHONY: help tidy build test run-identity run-application run-storage docker-build docker-up docker-down docker-deploy
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -10,6 +10,13 @@ build: ## Build all Go service binaries
 	go build -o bin/identity ./cmd/identity
 	go build -o bin/application ./cmd/application
 	go build -o bin/storage ./cmd/storage
+
+test: ## Run Go tests
+	go test ./...
+
+seed-user: ## Create a dev login user (email/password overridable via SEED_EMAIL/SEED_PASSWORD)
+	@chmod +x ./scripts/seed-user.sh
+	@./scripts/seed-user.sh --email user@example.com --password secret123
 
 run-identity: ## Run identity service locally
 	go run ./cmd/identity
@@ -34,3 +41,7 @@ docker-deploy: ## Build and deploy the full stack
 
 docker-deploy-host: ## Deploy using host networking (workaround for broken docker-proxy)
 	DOCKER_HOST_NETWORK=1 ./scripts/docker-deploy.sh
+
+fix-docker-proxy: ## Permanently fix broken localhost port mappings (requires sudo)
+	@chmod +x ./scripts/fix-docker-proxy.sh
+	@sudo ./scripts/fix-docker-proxy.sh
