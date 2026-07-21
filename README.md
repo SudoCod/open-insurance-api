@@ -120,27 +120,10 @@ Licensed under the [Apache License 2.0](LICENSE).
 
 ## Contributors
 
-<table>
-  <tr>
-    <td align="center">
-      <a href="https://github.com/rashintha">
-        <img src="https://github.com/rashintha.png?size=100" width="100px;" alt="rashintha"/>
-        <br />
-        <sub><b>rashintha</b></sub>
-      </a>
-      <br />
-      <sub>Maintainer</sub>
-    </td>
-    <td align="center">
-      <a href="https://github.com/sudocod">
-        <img src="https://github.com/sudocod.png?size=100" width="100px;" alt="SudoCod"/>
-        <br />
-        <sub><b>SudoCod</b></sub>
-      </a>
-      <br />
-      <sub>Organization</sub>
-    </td>
-  </tr>
-</table>
+This list is generated automatically from [GitHub repository contributors](https://github.com/sudocod/open-insurance-api/graphs/contributors).
 
-Want to appear here? Follow the steps in [CONTRIBUTORS.md](CONTRIBUTORS.md).
+<a href="https://github.com/sudocod/open-insurance-api/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=sudocod/open-insurance-api" alt="Contributors to sudocod/open-insurance-api" />
+</a>
+
+See [CONTRIBUTORS.md](CONTRIBUTORS.md) for how recognition works.
