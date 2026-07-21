@@ -6,7 +6,7 @@ Corporate insurance platform API for web and mobile clients — hybrid microserv
 [![Go](https://img.shields.io/badge/1.26+-badge?style=for-the-badge&logo=go&logoColor=white&label=Go&labelColor=%2300ADD8&color=gray)](https://go.dev/)
 [![PostgreSQL](https://img.shields.io/badge/16-badge?style=for-the-badge&logo=postgresql&logoColor=white&label=PostgreSQL&labelColor=%234169E1&color=gray)](https://www.postgresql.org/)
 [![Redis](https://img.shields.io/badge/7-badge?style=for-the-badge&logo=redis&logoColor=white&label=Redis&labelColor=%23FF4438&color=gray)](https://redis.io/)
-[![Apache Kafka](https://img.shields.io/badge/3.9-badge?style=for-the-badge&logo=apachekafka&logoColor=white&label=Kafka&labelColor=%23231F20&color=gray)](https://kafka.apache.org/)
+[![Apache Kafka](https://img.shields.io/badge/3.9.2-badge?style=for-the-badge&logo=apachekafka&logoColor=white&label=Kafka&labelColor=%23231F20&color=gray)](https://kafka.apache.org/)
 [![gRPC](https://img.shields.io/badge/enabled-badge?style=for-the-badge&logo=grpc&logoColor=white&label=gRPC&labelColor=%23244c5a&color=gray)](https://grpc.io/)
 [![Temporal](https://img.shields.io/badge/workflows-badge?style=for-the-badge&logo=temporal&logoColor=white&label=Temporal&labelColor=%23000000&color=gray)](https://temporal.io/)
 [![Kong](https://img.shields.io/badge/Gateway-badge?style=for-the-badge&logo=kong&logoColor=white&label=Kong&labelColor=%23003459&color=gray)](https://konghq.com/)
@@ -21,9 +21,9 @@ Hybrid microservices, package-by-feature, one monorepo:
 | **identity** | Go + gRPC/HTTP | AuthN, AuthZ, permissions, sessions |
 | **application** | Go + gRPC/HTTP + Temporal | Core insurance business logic |
 | **storage** | Go + gRPC/HTTP | Documents, objects, metadata |
-| **gateway** | [Kong](https://konghq.com/) (declarative) | Edge routing, CORS, future auth plugins |
+| **gateway** | [Kong](https://konghq.com/) (declarative) | Edge routing and CORS |
 
-Supporting infrastructure: PostgreSQL, Redis, Kafka (KRaft), Temporal (+ UI).
+Supporting infrastructure: PostgreSQL, Redis, [apache/kafka](https://hub.docker.com/r/apache/kafka) (KRaft), Temporal (+ UI).
 
 ```
                     ┌─────────────┐
@@ -45,7 +45,8 @@ Supporting infrastructure: PostgreSQL, Redis, Kafka (KRaft), Temporal (+ UI).
 ├── cmd/                      # Service entry points
 │   ├── identity/
 │   ├── application/
-│   └── storage/
+│   ├── storage/
+│   └── seed-user/            # Dev utility to create a login user
 ├── services/                 # Package-by-feature domain code
 │   ├── identity/             # authn, authz, permissions, sessions
 │   ├── application/          # policies, claims, quotes, underwriting
@@ -56,8 +57,9 @@ Supporting infrastructure: PostgreSQL, Redis, Kafka (KRaft), Temporal (+ UI).
 ├── deployments/
 │   ├── docker/               # Dockerfiles
 │   └── temporal/dynamicconfig/
-├── scripts/                  # Docker build / up / down / deploy
-│   └── lib/compose.sh        # Compose file helper (supports host-network mode)
+├── scripts/                  # Docker build / up / down / deploy / seed-user
+│   ├── fix-docker-proxy.sh   # Permanent fix for broken Docker port publishing
+│   └── lib/                  # compose.sh, port-forward-check.sh
 ├── docker-compose.yml
 ├── docker-compose.host.yml   # Override when Docker port publishing is broken
 └── Makefile
@@ -76,8 +78,11 @@ Supporting infrastructure: PostgreSQL, Redis, Kafka (KRaft), Temporal (+ UI).
 cp .env.example .env
 go mod tidy
 make build
-make run-identity      # :8080 / :9090 by default
+make test
+make run-identity      # :8080 / :9090 (set POSTGRES_HOST etc. in .env)
 ```
+
+When running services locally, use `POSTGRES_HOST=localhost` and the ports from `.env.example`. Docker maps identity to **8081** on the host (see endpoints below).
 
 ### Full stack (Docker)
 
@@ -107,15 +112,59 @@ Useful endpoints after deploy:
 | Service | URL |
 |---------|-----|
 | Gateway proxy | http://localhost:8000 |
+| Gateway → identity login | `POST` http://localhost:8000/identity/auth/login |
 | Gateway → identity health | http://localhost:8000/identity/healthz |
 | Gateway → application health | http://localhost:8000/application/healthz |
 | Gateway → storage health | http://localhost:8000/storage/healthz |
 | Identity (direct) | http://localhost:8081/healthz |
+| Identity login (direct) | `POST` http://localhost:8081/auth/login |
 | Application (direct) | http://localhost:8082/healthz |
 | Storage (direct) | http://localhost:8083/healthz |
+| PostgreSQL | localhost:5432 |
 | Temporal UI | http://localhost:8088 |
 | Temporal server | localhost:7233 |
 | Kong admin | http://localhost:8001 |
+
+### Authentication
+
+Email/password login is handled by the **identity** service. Passwords are stored as **Argon2id** hashes.
+
+Seed a dev user (stack must be running):
+
+```bash
+make seed-user
+# default: user@example.com / secret123
+```
+
+Log in via the gateway:
+
+```bash
+curl -s -X POST http://localhost:8000/identity/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"user@example.com","password":"secret123"}'
+```
+
+Example response:
+
+```json
+{
+  "access_token": "<jwt>",
+  "token_type": "Bearer",
+  "expires_in": 3600
+}
+```
+
+Configure signing with `JWT_SECRET`, `JWT_ISSUER`, and `JWT_ACCESS_TTL` in `.env` (see Configuration).
+
+### Makefile
+
+```bash
+make test              # run Go tests
+make seed-user         # create dev login user in Postgres
+make docker-deploy     # build and start full stack
+make docker-deploy-host
+make fix-docker-proxy  # fix broken Docker port publishing (sudo)
+```
 
 ### Docker scripts
 
@@ -128,13 +177,26 @@ Useful endpoints after deploy:
 ./scripts/docker-down.sh --volumes # stop and wipe volumes
 ./scripts/docker-deploy.sh         # build + up + smoke check
 make docker-deploy-host            # deploy with host networking override
+make fix-docker-proxy              # permanent Docker daemon fix (sudo)
 ```
 
 ## Configuration
 
-Copy `.env.example` to `.env`. Services read standard env vars such as `POSTGRES_*`, `REDIS_ADDR`, `KAFKA_BROKERS`, and `TEMPORAL_HOST_PORT` (see `pkg/config`).
+Copy `.env.example` to `.env`. Services read env vars from `pkg/config`, including:
+
+| Variable | Purpose |
+|----------|---------|
+| `POSTGRES_*` | Main application database |
+| `REDIS_PORT` / `REDIS_ADDR` | Redis (addr set internally in Docker) |
+| `KAFKA_BROKERS` | Kafka bootstrap servers (set in compose) |
+| `TEMPORAL_HOST_PORT` | Temporal frontend address |
+| `JWT_SECRET` | HMAC key for access tokens |
+| `JWT_ISSUER` | JWT `iss` claim |
+| `JWT_ACCESS_TTL` | Access token lifetime (e.g. `1h`) |
 
 `DOCKER_HOST_NETWORK` is optional (`unset` = auto-detect, `0` = bridge, `1` = host). When Docker port publishing is broken, deploy falls back to `docker-compose.host.yml` automatically. Run `make fix-docker-proxy` once (sudo) to fix Docker daemon settings permanently.
+
+Use passwords in `.env` without shell metacharacters (`>`, `|`, `$`, etc.) or always quote values when exporting them in the shell.
 
 ## Contributing
 
