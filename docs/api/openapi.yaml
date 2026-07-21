@@ -1,0 +1,247 @@
+openapi: 3.1.0
+info:
+  title: Open Insurance API
+  version: 0.1.0
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+  description: |
+    HTTP API exposed via the Kong gateway. Paths are prefixed by service name
+    (`/identity`, `/application`, `/storage`). Internal service URLs are not
+    part of the public contract.
+
+    gRPC definitions live under `proto/` and are documented separately.
+
+servers:
+  - url: http://localhost:8000
+    description: Kong gateway (local Docker deploy)
+
+tags:
+  - name: Identity
+    description: Authentication and identity management
+  - name: Application
+    description: Core insurance business logic
+  - name: Storage
+    description: Documents, objects, and metadata
+  - name: Health
+    description: Liveness and readiness probes
+
+paths:
+  /identity/auth/login:
+    post:
+      tags: [Identity]
+      summary: Login with email and password
+      description: |
+        Authenticates a user and returns a short-lived JWT access token.
+        Passwords are verified against Argon2id hashes stored in PostgreSQL.
+      operationId: identityLogin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: user@example.com
+              password: secret123
+      responses:
+        '200':
+          description: Authentication successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: Invalid request body or missing fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidBody:
+                  value:
+                    error: invalid request body
+                invalidRequest:
+                  value:
+                    error: invalid request
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: invalid credentials
+        '405':
+          description: Method not allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /identity/healthz:
+    get:
+      tags: [Health, Identity]
+      summary: Identity liveness check
+      operationId: identityHealthz
+      security: []
+      responses:
+        '200':
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /identity/readyz:
+    get:
+      tags: [Health, Identity]
+      summary: Identity readiness check
+      operationId: identityReadyz
+      security: []
+      responses:
+        '200':
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /application/healthz:
+    get:
+      tags: [Health, Application]
+      summary: Application liveness check
+      operationId: applicationHealthz
+      security: []
+      responses:
+        '200':
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /application/readyz:
+    get:
+      tags: [Health, Application]
+      summary: Application readiness check
+      operationId: applicationReadyz
+      security: []
+      responses:
+        '200':
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /storage/healthz:
+    get:
+      tags: [Health, Storage]
+      summary: Storage liveness check
+      operationId: storageHealthz
+      security: []
+      responses:
+        '200':
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+  /storage/readyz:
+    get:
+      tags: [Health, Storage]
+      summary: Storage readiness check
+      operationId: storageReadyz
+      security: []
+      responses:
+        '200':
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+
+components:
+  responses:
+    MethodNotAllowed:
+      description: HTTP method not supported for this route
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT issued by `POST /identity/auth/login`. Not enforced by Kong yet;
+        services will validate tokens as protected routes are added.
+
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          minLength: 1
+
+    LoginResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token:
+          type: string
+          description: Signed JWT access token
+        token_type:
+          type: string
+          enum: [Bearer]
+        expires_in:
+          type: integer
+          format: int64
+          description: Token lifetime in seconds
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    HealthStatus:
+      type: object
+      required: [service, status, timestamp]
+      properties:
+        service:
+          type: string
+          example: identity
+        status:
+          type: string
+          example: ok
+        timestamp:
+          type: string
+          format: date-time

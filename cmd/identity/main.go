@@ -17,6 +17,9 @@ func main() {
 	_ = godotenv.Load()
 
 	cfg := config.LoadService("identity")
+	pgCfg := config.LoadPostgres()
+	jwtCfg := config.LoadJWT()
+
 	log, err := logger.New(cfg.LogLevel, cfg.Environment)
 	if err != nil {
 		panic(err)
@@ -32,7 +35,11 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	srv := server.New(cfg, log)
+	srv, err := server.New(cfg, pgCfg, jwtCfg, log)
+	if err != nil {
+		log.Fatal("failed to initialize identity service", zap.Error(err))
+	}
+
 	if err := srv.Run(ctx); err != nil {
 		log.Fatal("identity service stopped with error", zap.Error(err))
 		os.Exit(1)

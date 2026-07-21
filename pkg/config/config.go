@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 )
 
 // Service holds common configuration shared by every microservice.
@@ -51,6 +52,13 @@ type Temporal struct {
 	Namespace string
 }
 
+// JWT holds JWT signing settings for access tokens.
+type JWT struct {
+	Secret    string
+	Issuer    string
+	AccessTTL time.Duration
+}
+
 // LoadService reads common service settings from the environment.
 func LoadService(defaultName string) Service {
 	return Service{
@@ -96,6 +104,25 @@ func LoadTemporal() Temporal {
 		HostPort:  getenv("TEMPORAL_HOST_PORT", "localhost:7233"),
 		Namespace: getenv("TEMPORAL_NAMESPACE", "default"),
 	}
+}
+
+// LoadJWT reads JWT settings from the environment.
+func LoadJWT() JWT {
+	return JWT{
+		Secret:    getenv("JWT_SECRET", "dev-secret-change-me"),
+		Issuer:    getenv("JWT_ISSUER", "open-insurance"),
+		AccessTTL: getenvDuration("JWT_ACCESS_TTL", time.Hour),
+	}
+}
+
+func getenvDuration(key string, fallback time.Duration) time.Duration {
+	if v := os.Getenv(key); v != "" {
+		d, err := time.ParseDuration(v)
+		if err == nil {
+			return d
+		}
+	}
+	return fallback
 }
 
 func getenv(key, fallback string) string {
