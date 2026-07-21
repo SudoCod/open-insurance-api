@@ -2,15 +2,15 @@
 
 Corporate insurance platform API for web and mobile clients — hybrid microservices in a single repository.
 
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Go Version](https://img.shields.io/badge/Go-1.26+-00ADD8?logo=go&logoColor=white)](https://go.dev/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)](https://redis.io/)
-[![Apache Kafka](https://img.shields.io/badge/Kafka-3.9-231F20?logo=apachekafka&logoColor=white)](https://kafka.apache.org/)
-[![gRPC](https://img.shields.io/badge/gRPC-enabled-244c5a?logo=grpc&logoColor=white)](https://grpc.io/)
-[![Temporal](https://img.shields.io/badge/Temporal-workflows-000000)](https://temporal.io/)
-[![Kong](https://img.shields.io/badge/Kong-Gateway-003459?logo=kong&logoColor=white)](https://konghq.com/)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
+[![License](https://img.shields.io/badge/Apache_2.0-badge?style=for-the-badge&logo=apache&logoColor=white&label=License&labelColor=blue&color=gray)](LICENSE)
+[![Go](https://img.shields.io/badge/1.26+-badge?style=for-the-badge&logo=go&logoColor=white&label=Go&labelColor=%2300ADD8&color=gray)](https://go.dev/)
+[![PostgreSQL](https://img.shields.io/badge/16-badge?style=for-the-badge&logo=postgresql&logoColor=white&label=PostgreSQL&labelColor=%234169E1&color=gray)](https://www.postgresql.org/)
+[![Redis](https://img.shields.io/badge/7-badge?style=for-the-badge&logo=redis&logoColor=white&label=Redis&labelColor=%23FF4438&color=gray)](https://redis.io/)
+[![Apache Kafka](https://img.shields.io/badge/3.9-badge?style=for-the-badge&logo=apachekafka&logoColor=white&label=Kafka&labelColor=%23231F20&color=gray)](https://kafka.apache.org/)
+[![gRPC](https://img.shields.io/badge/enabled-badge?style=for-the-badge&logo=grpc&logoColor=white&label=gRPC&labelColor=%23244c5a&color=gray)](https://grpc.io/)
+[![Temporal](https://img.shields.io/badge/workflows-badge?style=for-the-badge&logo=temporal&logoColor=white&label=Temporal&labelColor=%23000000&color=gray)](https://temporal.io/)
+[![Kong](https://img.shields.io/badge/Gateway-badge?style=for-the-badge&logo=kong&logoColor=white&label=Kong&labelColor=%23003459&color=gray)](https://konghq.com/)
+[![Docker](https://img.shields.io/badge/Compose-badge?style=for-the-badge&logo=docker&logoColor=white&label=Docker&labelColor=%232496ED&color=gray)](https://www.docker.com/)
 
 ## Architecture
 
@@ -50,12 +50,16 @@ Supporting infrastructure: PostgreSQL, Redis, Kafka (KRaft), Temporal (+ UI).
 │   ├── identity/             # authn, authz, permissions, sessions
 │   ├── application/          # policies, claims, quotes, underwriting
 │   └── storage/              # documents, objects, metadata
-├── gateway/kong/             # Kong declarative config
+├── gateway/kong/             # Kong declarative config (bridge + host variants)
 ├── pkg/                      # Shared libraries (config, logger, health, grpc)
 ├── proto/                    # gRPC/protobuf definitions (future)
-├── deployments/docker/       # Dockerfiles
+├── deployments/
+│   ├── docker/               # Dockerfiles
+│   └── temporal/dynamicconfig/
 ├── scripts/                  # Docker build / up / down / deploy
+│   └── lib/compose.sh        # Compose file helper (supports host-network mode)
 ├── docker-compose.yml
+├── docker-compose.host.yml   # Override when Docker port publishing is broken
 └── Makefile
 ```
 
@@ -79,9 +83,16 @@ make run-identity      # :8080 / :9090 by default
 
 ```bash
 cp .env.example .env
-./scripts/docker-deploy.sh
-# or
 make docker-deploy
+# or
+./scripts/docker-deploy.sh
+```
+
+If `localhost` port mappings hang or refuse connections (known issue with Docker 29.x userland-proxy on some hosts), use host networking instead:
+
+```bash
+make docker-deploy-host
+# or set DOCKER_HOST_NETWORK=1 in .env, then make docker-deploy
 ```
 
 Useful endpoints after deploy:
@@ -92,7 +103,11 @@ Useful endpoints after deploy:
 | Gateway → identity health | http://localhost:8000/identity/healthz |
 | Gateway → application health | http://localhost:8000/application/healthz |
 | Gateway → storage health | http://localhost:8000/storage/healthz |
+| Identity (direct) | http://localhost:8081/healthz |
+| Application (direct) | http://localhost:8082/healthz |
+| Storage (direct) | http://localhost:8083/healthz |
 | Temporal UI | http://localhost:8088 |
+| Temporal server | localhost:7233 |
 | Kong admin | http://localhost:8001 |
 
 ### Docker scripts
@@ -101,14 +116,18 @@ Useful endpoints after deploy:
 ./scripts/docker-build.sh          # build images
 ./scripts/docker-up.sh all         # start everything
 ./scripts/docker-up.sh infra       # postgres, redis, kafka, temporal only
+./scripts/docker-up.sh services    # identity, application, storage, gateway only
 ./scripts/docker-down.sh           # stop
 ./scripts/docker-down.sh --volumes # stop and wipe volumes
 ./scripts/docker-deploy.sh         # build + up + smoke check
+make docker-deploy-host            # deploy with host networking override
 ```
 
 ## Configuration
 
-Copy `.env.example` to `.env`. Services also read standard env vars such as `POSTGRES_*`, `REDIS_ADDR`, `KAFKA_BROKERS`, and `TEMPORAL_HOST_PORT` (see `pkg/config`).
+Copy `.env.example` to `.env`. Services read standard env vars such as `POSTGRES_*`, `REDIS_ADDR`, `KAFKA_BROKERS`, and `TEMPORAL_HOST_PORT` (see `pkg/config`).
+
+Set `DOCKER_HOST_NETWORK=1` when Docker port publishing is broken on your host. This applies `docker-compose.host.yml`, which binds services directly to localhost ports instead of using `docker-proxy`.
 
 ## Contributing
 
