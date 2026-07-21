@@ -1,2 +1,2 @@
-// Package permissions manages roles, scopes, and permission definitions.
+// Package permissions defines roles, permission names, and RBAC data access.
 package permissions

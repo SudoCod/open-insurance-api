@@ -11,6 +11,7 @@ import (
 // LoginService authenticates users with email and password.
 type LoginService struct {
 	users  UserRepository
+	access AccessLoader
 	tokens *sessions.Issuer
 }
 
@@ -22,8 +23,8 @@ type LoginResult struct {
 }
 
 // NewLoginService constructs a login service.
-func NewLoginService(users UserRepository, tokens *sessions.Issuer) *LoginService {
-	return &LoginService{users: users, tokens: tokens}
+func NewLoginService(users UserRepository, access AccessLoader, tokens *sessions.Issuer) *LoginService {
+	return &LoginService{users: users, access: access, tokens: tokens}
 }
 
 // Login verifies credentials and returns a signed JWT access token.
@@ -48,7 +49,12 @@ func (s *LoginService) Login(ctx context.Context, email, password string) (*Logi
 		return nil, ErrInvalidCredentials
 	}
 
-	token, expiresAt, err := s.tokens.IssueAccessToken(user.ID, user.Email)
+	access, err := s.access.LoadUserAccess(ctx, user.ID)
+	if err != nil {
+		return nil, fmt.Errorf("load access: %w", err)
+	}
+
+	token, expiresAt, err := s.tokens.IssueAccessToken(user.ID, user.Email, access.Roles, access.Permissions)
 	if err != nil {
 		return nil, fmt.Errorf("issue token: %w", err)
 	}

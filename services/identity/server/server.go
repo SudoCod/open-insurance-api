@@ -12,19 +12,22 @@ import (
 	"github.com/sudocod/open-insurance-api/pkg/grpcutil"
 	"github.com/sudocod/open-insurance-api/pkg/health"
 	"github.com/sudocod/open-insurance-api/services/identity/authn"
+	"github.com/sudocod/open-insurance-api/services/identity/authz"
 	"github.com/sudocod/open-insurance-api/services/identity/migrate"
+	"github.com/sudocod/open-insurance-api/services/identity/permissions"
 	"github.com/sudocod/open-insurance-api/services/identity/sessions"
+	"github.com/sudocod/open-insurance-api/services/identity/users"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 )
 
 // Server hosts the identity service HTTP and gRPC endpoints.
 type Server struct {
-	cfg    config.Service
-	log    *zap.Logger
-	http   *http.Server
-	grpc   *grpc.Server
-	pool   *pgxpool.Pool
+	cfg  config.Service
+	log  *zap.Logger
+	http *http.Server
+	grpc *grpc.Server
+	pool *pgxpool.Pool
 }
 
 // New constructs an identity server with health and auth endpoints.
@@ -39,18 +42,31 @@ func New(cfg config.Service, pgCfg config.Postgres, jwtCfg config.JWT, log *zap.
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 
-	users := authn.NewPostgresRepository(pool)
+	userRepo := authn.NewPostgresRepository(pool)
+	permRepo := permissions.NewRepository(pool)
 	tokens := sessions.NewIssuer(jwtCfg)
-	logins := authn.NewLoginService(users, tokens)
+	logins := authn.NewLoginService(userRepo, permRepo, tokens)
+	authEngine := authz.NewEngine()
+	authMW := authz.NewMiddleware(tokens, authEngine, permRepo, log)
+
+	usersRepo := users.NewRepository(pool)
+	usersSvc := users.NewService(usersRepo, permRepo)
+	usersHandler := users.NewHandler(usersSvc, log)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health.Handler(cfg.Name))
 	mux.HandleFunc("GET /readyz", health.Handler(cfg.Name))
 	mux.Handle("POST /auth/login", authn.NewLoginHandler(logins, log))
+	mux.Handle("GET /auth/me", authMW.Require("", http.HandlerFunc(usersHandler.Me)))
+	mux.Handle("GET /users", authMW.Require(permissions.UsersRead, http.HandlerFunc(usersHandler.List)))
+	mux.Handle("POST /users", authMW.Require(permissions.UsersCreate, http.HandlerFunc(usersHandler.Create)))
+	mux.Handle("GET /users/{id}", authMW.Require(permissions.UsersRead, http.HandlerFunc(usersHandler.Get)))
+	mux.Handle("PATCH /users/{id}", authMW.Require(permissions.UsersUpdate, http.HandlerFunc(usersHandler.Update)))
+	mux.Handle("DELETE /users/{id}", authMW.Require(permissions.UsersDelete, http.HandlerFunc(usersHandler.Delete)))
 
 	return &Server{
-		cfg: cfg,
-		log: log,
+		cfg:  cfg,
+		log:  log,
 		pool: pool,
 		http: &http.Server{
 			Addr:              fmt.Sprintf(":%d", cfg.HTTPPort),
