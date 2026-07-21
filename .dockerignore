@@ -1,0 +1,40 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Docs / IDE (not needed in image)
+README.md
+CONTRIBUTING.md
+CONTRIBUTORS.md
+LICENSE
+NOTICE
+.github
+.vscode
+.idea
+*.md
+
+# Local env / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Build artifacts
+bin/
+dist/
+tmp/
+temp/
+*.test
+*.out
+coverage.*
+
+# Docker / compose (avoid recursive context bloat)
+docker-compose*.yml
+deployments/docker/Dockerfile.*
+
+# Misc
+.DS_Store
+Thumbs.db

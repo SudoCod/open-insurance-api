@@ -1,0 +1,52 @@
+# Binaries
+bin/
+dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.*
+*.coverprofile
+profile.cov
+
+# Go workspace
+vendor/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Debug / logs
+*.log
+debug/
+tmp/
+temp/
+
+# Proto generated (keep sources under proto/)
+**/*.pb.go
+!**/*_grpc.pb.go.bak
+
+# Docker
+.docker/
+
+# OS
+Thumbs.db
+
+# Local tooling
+.golangci.cache/
+.cache/

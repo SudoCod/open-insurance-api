@@ -1,0 +1,266 @@
+name: open-insurance
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: oi-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-openinsurance}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-openinsurance}
+      POSTGRES_DB: ${POSTGRES_DB:-openinsurance}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-openinsurance} -d ${POSTGRES_DB:-openinsurance}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - oi-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: oi-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - oi-net
+
+  kafka:
+    image: bitnami/kafka:3.9
+    container_name: oi-kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_CFG_NODE_ID: 0
+      KAFKA_CFG_PROCESS_ROLES: controller,broker
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 0@kafka:9093
+      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+    ports:
+      - "${KAFKA_EXTERNAL_PORT:-9094}:9094"
+    volumes:
+      - kafka_data:/bitnami/kafka
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 30s
+    networks:
+      - oi-net
+
+  temporal-postgresql:
+    image: postgres:16-alpine
+    container_name: oi-temporal-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal
+      POSTGRES_DB: temporal
+    volumes:
+      - temporal_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal -d temporal"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - oi-net
+
+  temporal:
+    image: temporalio/auto-setup:1.25.2
+    container_name: oi-temporal
+    restart: unless-stopped
+    depends_on:
+      temporal-postgresql:
+        condition: service_healthy
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: temporal
+      POSTGRES_SEEDS: temporal-postgresql
+      DYNAMIC_CONFIG_FILE_PATH: config/dynamicconfig/development-sql.yaml
+    ports:
+      - "${TEMPORAL_PORT:-7233}:7233"
+    networks:
+      - oi-net
+
+  temporal-ui:
+    image: temporalio/ui:2.31.2
+    container_name: oi-temporal-ui
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:3000
+    ports:
+      - "${TEMPORAL_UI_PORT:-8088}:8080"
+    networks:
+      - oi-net
+
+  identity:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.service
+      args:
+        SERVICE: identity
+    container_name: oi-identity
+    restart: unless-stopped
+    environment:
+      SERVICE_NAME: identity
+      APP_ENV: ${APP_ENV:-development}
+      HTTP_PORT: 8080
+      GRPC_PORT: 9090
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-openinsurance}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-openinsurance}
+      POSTGRES_DB: ${POSTGRES_DB:-openinsurance}
+      REDIS_ADDR: redis:6379
+      KAFKA_BROKERS: kafka:9092
+      TEMPORAL_HOST_PORT: temporal:7233
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${IDENTITY_HTTP_PORT:-8081}:8080"
+      - "${IDENTITY_GRPC_PORT:-9091}:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - oi-net
+
+  application:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.service
+      args:
+        SERVICE: application
+    container_name: oi-application
+    restart: unless-stopped
+    environment:
+      SERVICE_NAME: application
+      APP_ENV: ${APP_ENV:-development}
+      HTTP_PORT: 8080
+      GRPC_PORT: 9090
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-openinsurance}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-openinsurance}
+      POSTGRES_DB: ${POSTGRES_DB:-openinsurance}
+      REDIS_ADDR: redis:6379
+      KAFKA_BROKERS: kafka:9092
+      TEMPORAL_HOST_PORT: temporal:7233
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      temporal:
+        condition: service_started
+    ports:
+      - "${APPLICATION_HTTP_PORT:-8082}:8080"
+      - "${APPLICATION_GRPC_PORT:-9092}:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - oi-net
+
+  storage:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.service
+      args:
+        SERVICE: storage
+    container_name: oi-storage
+    restart: unless-stopped
+    environment:
+      SERVICE_NAME: storage
+      APP_ENV: ${APP_ENV:-development}
+      HTTP_PORT: 8080
+      GRPC_PORT: 9090
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-openinsurance}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-openinsurance}
+      POSTGRES_DB: ${POSTGRES_DB:-openinsurance}
+      REDIS_ADDR: redis:6379
+      KAFKA_BROKERS: kafka:9092
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${STORAGE_HTTP_PORT:-8083}:8080"
+      - "${STORAGE_GRPC_PORT:-9093}:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - oi-net
+
+  gateway:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.gateway
+    container_name: oi-gateway
+    restart: unless-stopped
+    depends_on:
+      identity:
+        condition: service_healthy
+      application:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    ports:
+      - "${GATEWAY_PROXY_PORT:-8000}:8000"
+      - "${GATEWAY_ADMIN_PORT:-8001}:8001"
+    networks:
+      - oi-net
+
+volumes:
+  postgres_data:
+  redis_data:
+  kafka_data:
+  temporal_pg_data:
+
+networks:
+  oi-net:
+    driver: bridge
