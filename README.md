@@ -57,7 +57,12 @@ Supporting infrastructure: PostgreSQL, Redis, [apache/kafka](https://hub.docker.
 ├── deployments/
 │   ├── docker/               # Dockerfiles
 │   └── temporal/dynamicconfig/
-├── scripts/                  # Docker build / up / down / deploy / seed-user
+├── docs/
+│   └── api/                  # OpenAPI spec, Redocly config, API docs guide
+├── scripts/                  # Docker, seed-user, API docs tooling
+│   ├── api-docs.sh           # Preview OpenAPI reference locally
+│   ├── api-lint.sh           # Validate openapi.yaml
+│   ├── seed-user.sh          # Seed dev login user via Docker network
 │   ├── fix-docker-proxy.sh   # Permanent fix for broken Docker port publishing
 │   └── lib/                  # compose.sh, port-forward-check.sh
 ├── docker-compose.yml
@@ -71,6 +76,7 @@ Supporting infrastructure: PostgreSQL, Redis, [apache/kafka](https://hub.docker.
 
 - Go 1.26+
 - Docker & Docker Compose
+- Node.js/npx or Docker (optional, for `make api-docs` / `make api-lint`)
 
 ### Local binaries
 
@@ -124,6 +130,7 @@ Useful endpoints after deploy:
 | Temporal UI | http://localhost:8088 |
 | Temporal server | localhost:7233 |
 | Kong admin | http://localhost:8001 |
+| API docs (local) | http://localhost:8089 (`make api-docs`) |
 
 ### Authentication
 
@@ -156,10 +163,23 @@ Example response:
 
 Configure signing with `JWT_SECRET`, `JWT_ISSUER`, and `JWT_ACCESS_TTL` in `.env` (see Configuration).
 
+### API documentation
+
+The public HTTP contract lives in [`docs/api/openapi.yaml`](docs/api/openapi.yaml) (gateway paths). gRPC contracts will live under `proto/`.
+
+```bash
+make api-docs    # interactive reference at http://localhost:8089
+make api-lint    # validate the spec (run before PRs)
+```
+
+See [`docs/api/README.md`](docs/api/README.md) for editing workflow and conventions.
+
 ### Makefile
 
 ```bash
 make test              # run Go tests
+make api-docs          # preview OpenAPI reference (http://localhost:8089)
+make api-lint          # validate openapi.yaml
 make seed-user         # create dev login user in Postgres
 make docker-deploy     # build and start full stack
 make docker-deploy-host
@@ -200,7 +220,7 @@ Use passwords in `.env` without shell metacharacters (`>`, `|`, `$`, etc.) or al
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [CONTRIBUTORS.md](CONTRIBUTORS.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [CONTRIBUTORS.md](CONTRIBUTORS.md). When changing HTTP endpoints, update `docs/api/openapi.yaml` and run `make api-lint`.
 
 ## License
 

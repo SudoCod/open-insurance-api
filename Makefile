@@ -1,4 +1,4 @@
-.PHONY: help tidy build test run-identity run-application run-storage docker-build docker-up docker-down docker-deploy
+.PHONY: help tidy build test run-identity run-application run-storage docker-build docker-up docker-down docker-deploy api-docs api-lint
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -13,6 +13,14 @@ build: ## Build all Go service binaries
 
 test: ## Run Go tests
 	go test ./...
+
+api-docs: ## Preview OpenAPI docs (http://localhost:8089)
+	@chmod +x ./scripts/api-docs.sh
+	@./scripts/api-docs.sh
+
+api-lint: ## Validate docs/api/openapi.yaml
+	@chmod +x ./scripts/api-lint.sh
+	@./scripts/api-lint.sh
 
 seed-user: ## Create a dev login user (email/password overridable via SEED_EMAIL/SEED_PASSWORD)
 	@chmod +x ./scripts/seed-user.sh
