@@ -93,17 +93,24 @@ func decodeArgon2Hash(encoded string) (argon2Params, []byte, []byte, error) {
 			return argon2Params{}, nil, nil, fmt.Errorf("invalid argon2 parameter: %s", field)
 		}
 
-		n, err := strconv.ParseUint(value, 10, 32)
-		if err != nil {
-			return argon2Params{}, nil, nil, fmt.Errorf("parse argon2 parameter %s: %w", key, err)
-		}
-
 		switch key {
 		case "m":
+			n, err := strconv.ParseUint(value, 10, 32)
+			if err != nil {
+				return argon2Params{}, nil, nil, fmt.Errorf("parse argon2 parameter %s: %w", key, err)
+			}
 			params.memory = uint32(n)
 		case "t":
+			n, err := strconv.ParseUint(value, 10, 32)
+			if err != nil {
+				return argon2Params{}, nil, nil, fmt.Errorf("parse argon2 parameter %s: %w", key, err)
+			}
 			params.time = uint32(n)
 		case "p":
+			n, err := strconv.ParseUint(value, 10, 8)
+			if err != nil {
+				return argon2Params{}, nil, nil, fmt.Errorf("parse argon2 parameter %s: %w", key, err)
+			}
 			params.threads = uint8(n)
 		default:
 			return argon2Params{}, nil, nil, fmt.Errorf("unknown argon2 parameter: %s", key)
