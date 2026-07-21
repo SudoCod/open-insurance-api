@@ -3,26 +3,32 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT_DIR}"
+# shellcheck disable=SC1091
+source "${ROOT_DIR}/scripts/lib/compose.sh"
 
 PROFILE="${1:-all}"
+
+if [[ "${DOCKER_HOST_NETWORK:-}" == "1" ]]; then
+  echo "==> Using host network mode (DOCKER_HOST_NETWORK=1)"
+fi
 
 echo "==> Starting Open Insurance stack (profile: ${PROFILE})"
 
 case "${PROFILE}" in
   infra)
-    docker compose up -d postgres redis kafka temporal-postgresql temporal temporal-ui
+    compose up -d postgres redis kafka temporal-postgresql temporal temporal-ui
     ;;
   services)
-    docker compose up -d --build identity application storage gateway
+    compose up -d --build identity application storage gateway
     ;;
   all|*)
-    docker compose up -d --build
+    compose up -d --build
     ;;
 esac
 
 echo
 echo "==> Stack status"
-docker compose ps
+compose ps
 echo
 echo "Gateway proxy:  http://localhost:${GATEWAY_PROXY_PORT:-8000}"
 echo "Gateway admin:  http://localhost:${GATEWAY_ADMIN_PORT:-8001}"

@@ -3,6 +3,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT_DIR}"
+# shellcheck disable=SC1091
+source "${ROOT_DIR}/scripts/lib/compose.sh"
 
 SERVICES=("$@")
 if [[ ${#SERVICES[@]} -eq 0 ]]; then
@@ -10,5 +12,5 @@ if [[ ${#SERVICES[@]} -eq 0 ]]; then
 fi
 
 echo "==> Building images: ${SERVICES[*]}"
-docker compose build "${SERVICES[@]}"
+compose build "${SERVICES[@]}"
 echo "==> Build complete"

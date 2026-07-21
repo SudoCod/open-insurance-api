@@ -39,7 +39,7 @@ services:
       - oi-net
 
   kafka:
-    image: bitnami/kafka:3.9
+    image: bitnamilegacy/kafka:3.9
     container_name: oi-kafka
     restart: unless-stopped
     environment:
@@ -97,8 +97,12 @@ services:
       POSTGRES_PWD: temporal
       POSTGRES_SEEDS: temporal-postgresql
       DYNAMIC_CONFIG_FILE_PATH: config/dynamicconfig/development-sql.yaml
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CLI_ADDRESS: temporal:7233
     ports:
       - "${TEMPORAL_PORT:-7233}:7233"
+    volumes:
+      - ./deployments/temporal/dynamicconfig:/etc/temporal/config/dynamicconfig
     networks:
       - oi-net
 

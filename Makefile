@@ -31,3 +31,6 @@ docker-down: ## Stop the Docker stack
 
 docker-deploy: ## Build and deploy the full stack
 	./scripts/docker-deploy.sh
+
+docker-deploy-host: ## Deploy using host networking (workaround for broken docker-proxy)
+	DOCKER_HOST_NETWORK=1 ./scripts/docker-deploy.sh
